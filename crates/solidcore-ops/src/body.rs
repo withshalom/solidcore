@@ -914,6 +914,35 @@ impl Body {
         }
     }
 
+    /// An untrusted record as its healed kernel body, without its record order
+    /// (`to_kernel_body`): for an importer, which needs the body and never names its entities
+    /// by record index. [`Body::from_record`] refuses an untrusted record whose topology the
+    /// kernel's healer changes (it removes an edge shorter than its tolerance, merges vertices,
+    /// drops a sliver face), since which entity a record index names is then not known; this
+    /// builds the same record and gives the body as the healer left it. A record the healer
+    /// leaves alone gives the body [`Body::from_record`] gives, without the order.
+    ///
+    /// # Errors
+    /// As [`Body::from_record`], except the refusal of a record the healer changed.
+    pub fn from_record_healed(record: &Record) -> Result<Body> {
+        let mut refusal = None;
+        let made = run(
+            "brep::to_kernel_body",
+            |k| match solidcore_convert::brep::to_kernel_body(k, record, false) {
+                Ok(b) => Ok(Some(b)),
+                Err(Unsupported::Kernel(e)) => Err(e),
+                Err(e) => {
+                    refusal = Some(refused(e));
+                    Ok(None)
+                }
+            },
+        );
+        if let Some(e) = refusal {
+            return Err(e);
+        }
+        made?.map(Body::new).ok_or(Error::Exception)
+    }
+
     /// This body as the record in canonical order ([`to_record`]), and the kernel entity each
     /// record face, edge and vertex is. The kernel gives every use on a face its UV trim first,
     /// which is why the body is edited.
