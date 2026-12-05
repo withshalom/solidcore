@@ -94,14 +94,13 @@ fn box_with_a_short_edge() -> Record {
     let Curve::Line { start, end } = r.edges[e].curve.clone() else {
         unreachable!()
     };
-    let length = (0..3)
-        .map(|i| (end[i] - start[i]).powi(2))
-        .sum::<f64>()
-        .sqrt();
+    // a box edge runs along one axis: its length is its one coordinate change
+    let length: f64 = (0..3).map(|i| (end[i] - start[i]).abs()).sum();
+    assert_eq!(length, 2.0);
     let short = split_edge(&r, e, 1.0 - 1e-8 / length);
     assert_eq!((short.edges.len(), short.vertices.len()), (13, 9));
     assert!(
-        1e-8 < short.edges[0].tolerance,
+        short.edges.iter().all(|e| 1e-8 < e.tolerance),
         "the short edge is shorter than its tolerance"
     );
     short.validate_built().unwrap();
